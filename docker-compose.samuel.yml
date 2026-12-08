@@ -1,3 +1,68 @@
 # Máquina de Samuel: Cadena 1 (PostgreSQL) y Cadena 2 (SQL Server)
-# Se completa en el siguiente paso.
-services: {}
+# Uso: docker compose -f docker-compose.samuel.yml up -d
+services:
+
+  postgres_cadena1:
+    image: postgres:16
+    container_name: postgres_cadena1
+    environment:
+      POSTGRES_DB: ${PG_DB}
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+    ports:
+      - "${PG_PORT:-5432}:5432"
+    volumes:
+      - pg_cadena1_data:/var/lib/postgresql/data
+      # Todo .sql en esta carpeta se ejecuta solo la primera vez que nace el contenedor
+      - ./etl/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER} -d ${PG_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  sqlserver_cadena2:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver_cadena2
+    # Mac con chip Apple: descomenta la línea de abajo y activa Rosetta en Docker Desktop
+    # platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    ports:
+      - "${MSSQL_PORT:-1433}:1433"
+    volumes:
+      - mssql_cadena2_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # SQL Server no ejecuta scripts de inicio solo, así que este contenedor corre una vez,
+  # ejecuta los .sql de etl/sqlserver/init y se apaga.
+  sqlserver_init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver_init
+    depends_on:
+      sqlserver_cadena2:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_DB: ${MSSQL_DB}
+    volumes:
+      - ./etl/sqlserver/init:/init:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        for f in /init/*.sql; do
+          echo "Ejecutando $$f"
+          /opt/mssql-tools18/bin/sqlcmd -C -S sqlserver_cadena2 -U sa -P "$$MSSQL_SA_PASSWORD" -v DB_NAME="$$MSSQL_DB" -i "$$f"
+        done
+    restart: "no"
+
+volumes:
+  pg_cadena1_data:
+  mssql_cadena2_data:
