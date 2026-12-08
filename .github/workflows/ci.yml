@@ -1,0 +1,24 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+jobs:
+  integration-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar dependencias
+        run: |
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Tests de integración
+        run: |
+          if [ -d tests/integration ] && ls tests/integration/test_*.py >/dev/null 2>&1; then
+            pytest tests/integration -v
+          else
+            echo "Aún no hay tests"
+          fi

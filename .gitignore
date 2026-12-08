@@ -1,0 +1,16 @@
+.env
+*.pem
+*.key
+certs/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.idea/
+.vscode/
+.DS_Store
+*.log
+data-gen/output/
+airflow/logs/
+node_modules/

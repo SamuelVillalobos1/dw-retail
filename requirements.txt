@@ -1,0 +1,7 @@
+pytest
+testcontainers
+psycopg2-binary
+pymssql
+pymongo
+requests
+python-dotenv
