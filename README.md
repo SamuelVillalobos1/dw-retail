@@ -1,13 +1,13 @@
 # Data Warehouse Retail
 
 Data warehouse (esquema estrella) alimentado por 3 pipelines ETL incrementales desde
-PostgreSQL, SQL Server y MongoDB, a través de una API de ingesta (HTTPS + API key).
+PostgreSQL, SQL Server y MongoDB Atlas, a través de una API de ingesta (HTTPS + API key).
 Incluye SCD tipo 2, tipo de cambio diario (BCCR), recomendaciones (Apriori e item-based)
 y dashboards en Power BI.
 
 ## Autores
 - Samuel: Cadena 1 (PostgreSQL), Cadena 2 (SQL Server), ETL y tests de esas fuentes
-- Isaac: Cadena 3 (MongoDB), warehouse, API de ingesta, recomendaciones y Power BI
+- Isaac: Cadena 3 (MongoDB Atlas), warehouse, API de ingesta, recomendaciones y Power BI
 
 ## Estructura
 | Carpeta | Contenido |
@@ -24,12 +24,23 @@ y dashboards en Power BI.
 | `docs/` | Especificación, diagramas, decisiones |
 
 ## Levantar el entorno
-Cada computadora levanta su parte:
+Cada computadora levanta su parte. Primero copia y llena el `.env`:
 ```bash
 cp .env.example .env
-docker compose -f docker-compose.samuel.yml up -d   # Postgres + SQL Server
-docker compose -f docker-compose.isaac.yml up -d    # MongoDB + warehouse + API
 ```
+
+**Samuel** (PostgreSQL + SQL Server):
+```bash
+docker compose -f docker-compose.samuel.yml up -d
+```
+
+**Isaac** (MongoDB Atlas): la Cadena 3 vive en Atlas, así que no se levanta ningún Mongo local.
+Llena `MONGODB_URI` y `MONGODB_DB` en el `.env`, agrega tu IP en *Network Access* de Atlas y crea el esquema:
+```bash
+docker compose -f docker-compose.isaac.yml run --rm mongo_cadena3_init
+```
+Detalles en [etl/mongodb/README.md](etl/mongodb/README.md). El warehouse y la API de ingesta se agregan a
+`docker-compose.isaac.yml` cuando estén listos.
 
 ## Flujo de trabajo
 - `main` está protegida: solo entra por pull request.

@@ -14,3 +14,4 @@ venv/
 data-gen/output/
 airflow/logs/
 node_modules/
+atlas-credentials.env
