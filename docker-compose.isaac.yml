@@ -1,2 +1,23 @@
-# Máquina de Isaac: Cadena 3 (MongoDB), warehouse y API de ingesta
-services: {}
+# Máquina de Isaac: Cadena 3 (MongoDB Atlas), warehouse y API de ingesta
+# La Cadena 3 vive en Atlas, así que aquí no se levanta ningún Mongo local.
+# Crear o actualizar el esquema (corre una vez y se apaga):
+#   docker compose -f docker-compose.isaac.yml run --rm mongo_cadena3_init
+services:
+
+  mongo_cadena3_init:
+    image: mongo:7          # trae mongosh
+    container_name: mongo_cadena3_init
+    environment:
+      MONGODB_URI: ${MONGODB_URI}
+      MONGODB_DB: ${MONGODB_DB:-Cadena3}
+    volumes:
+      - ./etl/mongodb/init:/scripts:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for f in /scripts/*.js; do
+          echo "Ejecutando $$f"
+          mongosh "$$MONGODB_URI" --quiet "$$f" || exit 1
+        done
+    profiles: ["init"]
+    restart: "no"
