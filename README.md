@@ -43,6 +43,11 @@ Detalles en [etl/mongodb/README.md](etl/mongodb/README.md). El warehouse y la AP
 `docker-compose.isaac.yml` cuando estén listos.
 
 ## Flujo de trabajo
-- `main` está protegida: solo entra por pull request.
-- Ramas: `feat/samuel-<tema>`, `feat/isaac-<tema>`.
+- `main` está protegida: solo entra por pull request, con 1 aprobación y el CI en verde.
+- Cada persona trabaja en su propia rama: `samuel` o `isaac`.
+- Un solo PR abierto por persona a la vez, de su rama hacia `main` (Squash and merge).
+- Después de que se mezcla un PR, sincronizar la rama personal con `main`:
+  `git fetch origin && git reset --hard origin/main && git push --force-with-lease origin samuel`
+  (solo cuando no hay cambios sin mezclar).
+- Al empezar el día: `git checkout <rama> && git fetch origin && git merge origin/main`.
 - Commits cortos y claros (ej. `feat(etl-postgres): lectura por watermark`).

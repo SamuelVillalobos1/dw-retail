@@ -1,4 +1,7 @@
 # Registro de decisiones
+
+## Decisiones tomadas
+
 | Fecha | Decisión | Motivo |
 |---|---|---|
 | 2026-12-08 | Modelo en esquema estrella | Mejor rendimiento en Power BI |
@@ -6,3 +9,25 @@
 | 2026-12-09 | Cadena 3 en MongoDB Atlas en vez de Docker | El esquema se crea con un script que corre desde Docker contra Atlas |
 | 2026-12-09 | Mongo usa `isDeleted` y `updatedAt` (camelCase) | Mantener la convención de nombres de Mongo; los llenan el generador y el frontend |
 | 2026-12-09 | Colección `inventory` aparte de `products` | Que los cambios de stock no disparen la re-extracción del producto en el ETL |
+| 2026-12-09 | Hechos con granularidad de línea de venta (`fact_venta_linea`) | Apriori necesita saber qué productos van en la misma venta |
+| 2026-12-09 | Llave sustituta (`_sk`) y llave natural (`_origen`) como `TEXT` | MongoDB usa ObjectId (texto); Postgres y SQL Server usan números |
+| 2026-12-09 | SCD tipo 2 en producto y proveedor, con índice único parcial `WHERE es_actual` | Conserva el historial de precios y proveedores; la base impide dos versiones vigentes |
+| 2026-12-09 | `dim_producto` por producto de cada cadena, más `producto_maestro` y `producto_equivalencia` | Cada cadena tiene su propio SKU y precio; el producto maestro permite comparar entre cadenas |
+| 2026-12-09 | La tabla de hechos guarda solo colones; el USD se calcula en la vista `vw_fact_venta` | Se puede corregir un tipo de cambio sin tocar las ventas; fines de semana y feriados usan el último disponible |
+| 2026-12-09 | Medidas (`monto`, `costo_total`, `margen`) como columnas `GENERATED` | La base las calcula y no pueden quedar inconsistentes |
+| 2026-12-09 | El costo de cada línea sale de la versión del producto vigente el día de la venta | El margen histórico no cambia si el costo sube después |
+| 2026-12-09 | Unicidad por `(cadena, venta_id_origen, linea_id_origen)` | La API hace upsert: reenviar un lote no duplica ventas |
+| 2026-12-09 | Cliente "no identificado" con `cliente_sk = -1` | Las llaves foráneas nunca son nulas y los reportes no pierden filas |
+| 2026-12-09 | Campo `es_anulada` en los hechos | Propaga los borrados lógicos del origen; la vista excluye esas filas |
+| 2026-12-09 | Esquemas separados: `dw` (modelo) y `ctl` (control de ETL) | Separar los datos de negocio de la bitácora y los watermarks |
+
+## Pendientes de acordar
+
+| Tema | Propuesta actual |
+|---|---|
+| Motor del warehouse | PostgreSQL (el DDL actual lo asume) |
+| Dónde vive la lógica SCD2 y el upsert | API de ingesta; la alternativa es dbt |
+| Capa de staging | Sin definir; depende de si la API recibe datos ya transformados o crudos |
+| Tipo de cambio para calcular USD | Tipo de cambio de venta del BCCR |
+| KPIs del dashboard | Propuesta de 2 páginas: Negocio y Recomendaciones |
+| Frecuencia de los DAGs | ETL cada 10-15 min; tipo de cambio y recomendaciones una vez al día |
