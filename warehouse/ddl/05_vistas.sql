@@ -1,23 +1,16 @@
 -- =====================================================================
--- Vista para Power BI: hechos + conversión a dólares.
--- Si una fecha no tiene tipo de cambio (fin de semana, feriado), usa el último
--- disponible anterior a ese día.
--- Se usa el tipo de cambio de VENTA del BCCR (decisión pendiente de confirmar).
+-- Vista para Power BI: hechos en USD + equivalente en colones.
+-- Los colones se obtienen con el tipo de cambio que se guardó en cada línea.
+-- Excluye las ventas borradas. Las que no son ingreso (PENDIENTE, ANULADA, DEVUELTA)
+-- se mantienen y se marcan con cuenta_como_ingreso para que cada KPI decida.
 -- =====================================================================
 CREATE OR REPLACE VIEW dw.vw_fact_venta AS
 SELECT f.*,
        d.fecha,
-       tc.fecha AS fecha_tipo_cambio,
-       tc.venta AS tipo_cambio_venta,
-       ROUND(f.monto_crc  / tc.venta, 2) AS monto_usd,
-       ROUND(f.margen_crc / tc.venta, 2) AS margen_usd
+       ROUND(f.monto_usd       * f.tipo_cambio_aplicado, 2) AS monto_crc,
+       ROUND(f.costo_total_usd * f.tipo_cambio_aplicado, 2) AS costo_total_crc,
+       ROUND(f.margen_usd      * f.tipo_cambio_aplicado, 2) AS margen_crc,
+       (f.estado_venta = 'PAGADA') AS cuenta_como_ingreso
 FROM dw.fact_venta_linea f
 JOIN dw.dim_fecha d ON d.fecha_sk = f.fecha_sk
-LEFT JOIN LATERAL (
-    SELECT t.fecha, t.venta
-    FROM dw.tipo_cambio t
-    WHERE t.fecha <= d.fecha
-    ORDER BY t.fecha DESC
-    LIMIT 1
-) tc ON TRUE
 WHERE NOT f.es_anulada;

@@ -1,10 +1,10 @@
 -- =====================================================================
 -- Datos iniciales (fijos y repetibles)
 -- =====================================================================
-INSERT INTO dw.dim_cadena (cadena_codigo, nombre, motor_origen) VALUES
-    ('C1', 'Cadena 1', 'PostgreSQL'),
-    ('C2', 'Cadena 2', 'SQL Server'),
-    ('C3', 'Cadena 3', 'MongoDB')
+INSERT INTO dw.dim_cadena (cadena_codigo, nombre, motor_origen, moneda) VALUES
+    ('C1', 'Cadena 1', 'PostgreSQL', 'CRC'),
+    ('C2', 'Cadena 2', 'SQL Server', 'CRC'),
+    ('C3', 'Cadena 3', 'MongoDB',    'USD')
 ON CONFLICT (cadena_codigo) DO NOTHING;
 
 -- Canales estándar: el ETL traduce el nombre de cada cadena a uno de estos
