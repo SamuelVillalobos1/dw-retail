@@ -5,3 +5,4 @@ pymssql
 pymongo
 requests
 python-dotenv
+faker==40.69.0   # fija: otra versión genera otros nombres con la misma semilla
