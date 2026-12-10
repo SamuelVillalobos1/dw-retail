@@ -21,3 +21,28 @@ services:
         done
     profiles: ["init"]
     restart: "no"
+
+  # Llena la Cadena 3 con datos sintéticos. BORRA lo que haya en las 6 colecciones (--reset).
+  # No crea el esquema: corre antes mongo_cadena3_init (si faltan colecciones, se detiene sin borrar nada).
+  # Se apaga al terminar:
+  #   docker compose -f docker-compose.isaac.yml run --rm mongo_cadena3_seed
+  mongo_cadena3_seed:
+    image: python:3.14-slim   # misma versión que en local: la huella del catálogo depende de Python
+    container_name: mongo_cadena3_seed
+    environment:
+      MONGODB_URI: ${MONGODB_URI}
+      MONGODB_DB: ${MONGODB_DB:-Cadena3}
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_ROOT_USER_ACTION: ignore
+    volumes:
+      - ./data-gen:/app/data-gen:ro
+      - ./requirements.txt:/app/requirements.txt:ro
+    working_dir: /app
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        # Solo las 3 librerías del generador, con las versiones de requirements.txt.
+        pip install -q $$(grep -E '^(faker|pymongo|python-dotenv)' requirements.txt | cut -d' ' -f1) || exit 1
+        python -B data-gen/Mongo/generar_mongo.py --reset
+    profiles: ["seed"]
+    restart: "no"

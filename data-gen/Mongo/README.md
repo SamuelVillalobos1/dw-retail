@@ -22,6 +22,11 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python data-gen/Mongo/generar_mongo.py --out data-gen/output/mongo   # además guarda Extended JSON
 ```
 
+**Con Docker** (no necesita el `.venv`; necesita el esquema ya creado y carga con `--reset`, o sea que **borra lo que haya**):
+```bash
+docker compose -f docker-compose.isaac.yml run --rm mongo_cadena3_seed
+```
+
 Con la misma `--seed` (por defecto 3) siempre salen los mismos datos.
 
 ## Productos compartidos con las otras bases
