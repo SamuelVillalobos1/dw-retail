@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS dw.dim_cadena (
     cadena_sk     SERIAL PRIMARY KEY,
     cadena_codigo VARCHAR(5) NOT NULL UNIQUE,    -- C1, C2, C3
     nombre        VARCHAR(60) NOT NULL,
-    motor_origen  VARCHAR(30) NOT NULL
+    motor_origen  VARCHAR(30) NOT NULL,
+    moneda        CHAR(3) NOT NULL CHECK (moneda IN ('CRC','USD'))   -- moneda en que vende la cadena
 );
 
 -- ---------- Tienda (sin historial: si cambia, se sobrescribe) ----------
@@ -102,6 +103,9 @@ CREATE TABLE IF NOT EXISTS dw.dim_producto (
     sku_origen          TEXT NOT NULL,
     nombre_origen       VARCHAR(150) NOT NULL,
     categoria_origen    VARCHAR(80),
+    -- precio y costo van en la MONEDA ORIGINAL de la cadena (no en USD): si se convirtieran con
+    -- el tipo de cambio de cada día, el hash cambiaría a diario y SCD2 crearía versiones falsas.
+    moneda              CHAR(3) NOT NULL CHECK (moneda IN ('CRC','USD')),
     precio_lista        NUMERIC(14,2) NOT NULL,
     costo               NUMERIC(14,2) NOT NULL,
     proveedor_id_origen TEXT,
