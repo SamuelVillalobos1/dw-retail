@@ -1,9 +1,7 @@
 -- =====================================================================
--- Data warehouse - esquemas y tablas de control
---   dw  : modelo estrella (dimensiones, hechos, soporte)
---   ctl : control de los ETL (watermarks y bitácora)
+-- Control de los ETL (no forma parte de las estrellas)
+-- El modelo del warehouse vive en el esquema por defecto (public), igual que warehouse.dbml.
 -- =====================================================================
-CREATE SCHEMA IF NOT EXISTS dw;
 CREATE SCHEMA IF NOT EXISTS ctl;
 
 -- Hasta dónde leyó cada pipeline la última vez (un valor por pipeline).
