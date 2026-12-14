@@ -2,72 +2,90 @@
 -- que termina en ROLLBACK: no deja ningún dato en el warehouse.
 BEGIN;
 
--- ---------- Datos de apoyo: una cadena en colones (C1) y una en dólares (C3) ----------
-INSERT INTO dw.producto_maestro (nombre_estandar, categoria_estandar) VALUES ('Arroz 1 kg', 'Granos');
-INSERT INTO dw.dim_proveedor (cadena_codigo, proveedor_id_origen, nombre, hash_atributos, fecha_inicio)
-    VALUES ('C1', '1', 'Proveedor C1', 'x', '2026-01-01'), ('C3', 'u-1', 'Proveedor C3', 'x', '2026-01-01');
-INSERT INTO dw.dim_tienda (cadena_codigo, tienda_id_origen, nombre, provincia)
-    VALUES ('C1', '1', 'Tienda C1', 'San Jose'), ('C3', 'u-1', 'Tienda C3', 'Heredia');
-INSERT INTO dw.dim_producto (cadena_codigo, producto_id_origen, sku_origen, nombre_origen, categoria_origen,
-                             moneda, precio_lista, costo, proveedor_id_origen, producto_maestro_id,
-                             nombre_estandar, categoria_estandar, hash_atributos, fecha_inicio)
-    SELECT 'C1', '1', 'A-55', 'Arroz 1kg', 'Granos', 'CRC', 1350, 1000, '1', producto_maestro_id,
-           nombre_estandar, categoria_estandar, 'x', DATE '2026-01-01'
-    FROM dw.producto_maestro WHERE nombre_estandar = 'Arroz 1 kg'
+-- ---------- Tipo de cambio: el viernes 4 dic es oficial y se repite sábado, domingo y lunes ----------
+UPDATE dim_fecha SET colones_por_dolar = 500 WHERE fecha = '2026-12-04';
+-- Esperado: 3 (5, 6 y 7 de diciembre)
+SELECT completar_colones_por_dolar('2026-12-07') AS dias_rellenados;
+
+-- ---------- Un producto real con 3 versiones: 2 en colones (PostgreSQL) y 1 en dólares (MongoDB) ----------
+INSERT INTO equivalencias (sku, codigo_mongo) VALUES ('A-55', 'RICE-1');
+
+INSERT INTO dim_producto (id_equivalencias, nombre, categorias, cadena_origen, precio, costo, moneda, vigente_desde)
+    SELECT id_equivalencias, 'Arroz 1 kg', ARRAY['Granos','Abarrotes'], 'PostgreSQL', 1200, 900, 'CRC', DATE '2026-01-01'
+    FROM equivalencias WHERE sku = 'A-55'
     UNION ALL
-    SELECT 'C3', 'u-1', 'RICE-1', 'Rice 1kg', 'Grains', 'USD', 10, 6, 'u-1', producto_maestro_id,
-           nombre_estandar, categoria_estandar, 'x', DATE '2026-01-01'
-    FROM dw.producto_maestro WHERE nombre_estandar = 'Arroz 1 kg';
+    SELECT id_equivalencias, 'Arroz 1 kg', ARRAY['Granos','Abarrotes'], 'PostgreSQL', 1350, 1000, 'CRC', DATE '2026-12-01'
+    FROM equivalencias WHERE sku = 'A-55'
+    UNION ALL
+    SELECT id_equivalencias, 'Arroz 1 kg', ARRAY['Granos'], 'MongoDB', 10, 6, 'USD', DATE '2026-01-01'
+    FROM equivalencias WHERE sku = 'A-55';
 
--- Tipo de cambio del viernes 4 dic; las ventas son del sábado 5 dic (debe usar el del viernes)
-INSERT INTO dw.tipo_cambio (fecha, compra, venta) VALUES ('2026-12-04', 500, 510);
+INSERT INTO dim_tienda (nombre, ubicacion, cadena)
+    VALUES ('Tienda C1', 'San Jose', 'Cadena 1'), ('Tienda C3', 'Heredia', 'Cadena 3');
+INSERT INTO dim_cliente (nombre, correo, fecha_afiliacion) VALUES ('Ana', 'ana@correo.com', '2026-01-10');
 
--- ---------- Lo que hará la API: buscar el tipo de cambio y convertir a USD ----------
--- Venta en colones (C1): 2 unidades a 1350, costo 1000
-INSERT INTO dw.fact_venta_linea (fecha_sk, cadena_sk, tienda_sk, canal_sk, producto_sk, proveedor_sk,
-        venta_id_origen, linea_id_origen, fecha_hora_venta, estado_venta, moneda_origen,
-        tipo_cambio_aplicado, tipo_cambio_fecha, cantidad, precio_unitario_usd, costo_unitario_usd, descuento_usd)
-    SELECT 20261205, c.cadena_sk, t.tienda_sk, (SELECT MIN(canal_sk) FROM dw.dim_canal), p.producto_sk, pr.proveedor_sk,
-           '1001', '1', '2026-12-05 10:30:00-06', 'PAGADA', 'CRC',
-           tc.tipo_cambio_venta, tc.fecha_tipo_cambio, 2, 1350 / tc.tipo_cambio_venta, 1000 / tc.tipo_cambio_venta, 0
-    FROM dw.dim_cadena c, dw.dim_tienda t, dw.dim_producto p, dw.dim_proveedor pr,
-         LATERAL dw.tipo_cambio_vigente('2026-12-05') tc
-    WHERE c.cadena_codigo = 'C1' AND t.nombre = 'Tienda C1' AND p.sku_origen = 'A-55' AND pr.nombre = 'Proveedor C1';
+-- ---------- Ventas del sábado 5 dic (la API convierte a dólares con el tipo de cambio del día) ----------
+-- Cadena 1, en colones: 2 unidades a 1350 = 2700 colones -> 5.40 dólares. Usa la versión de precio 1350.
+INSERT INTO fact_ventas (id_fecha, id_cliente, id_tienda, id_canal, id_producto, unidades, monto_total_ventas, cantidad_facturas)
+    SELECT 20261205, cl.id_cliente, t.id_tienda, c.id_canal, p.id_producto,
+           2, ROUND(2 * 1350 / colones_por_dolar_de('2026-12-05'), 2), 1
+    FROM dim_cliente cl, dim_tienda t, dim_canal c, dim_producto p
+    WHERE cl.correo = 'ana@correo.com' AND t.nombre = 'Tienda C1' AND c.medio = 'tienda'
+      AND p.cadena_origen = 'PostgreSQL' AND p.precio = 1350;
 
--- Venta en dólares (C3): 1 unidad a 10 USD, descuento de 1 USD, costo 6 (ya viene en USD)
-INSERT INTO dw.fact_venta_linea (fecha_sk, cadena_sk, tienda_sk, canal_sk, producto_sk, proveedor_sk,
-        venta_id_origen, linea_id_origen, fecha_hora_venta, estado_venta, moneda_origen,
-        tipo_cambio_aplicado, tipo_cambio_fecha, cantidad, precio_unitario_usd, costo_unitario_usd, descuento_usd)
-    SELECT 20261205, c.cadena_sk, t.tienda_sk, (SELECT MIN(canal_sk) FROM dw.dim_canal), p.producto_sk, pr.proveedor_sk,
-           'uuid-9', '0', '2026-12-05 11:00:00-06', 'PAGADA', 'USD',
-           tc.tipo_cambio_venta, tc.fecha_tipo_cambio, 1, 10, 6, 1
-    FROM dw.dim_cadena c, dw.dim_tienda t, dw.dim_producto p, dw.dim_proveedor pr,
-         LATERAL dw.tipo_cambio_vigente('2026-12-05') tc
-    WHERE c.cadena_codigo = 'C3' AND t.nombre = 'Tienda C3' AND p.sku_origen = 'RICE-1' AND pr.nombre = 'Proveedor C3';
+-- Cadena 3, en dólares: 1 unidad a 10 menos 1 de descuento = 9.00 dólares
+INSERT INTO fact_ventas (id_fecha, id_cliente, id_tienda, id_canal, id_producto, unidades, monto_total_ventas, cantidad_facturas)
+    SELECT 20261205, cl.id_cliente, t.id_tienda, c.id_canal, p.id_producto, 1, 9.00, 1
+    FROM dim_cliente cl, dim_tienda t, dim_canal c, dim_producto p
+    WHERE cl.correo = 'ana@correo.com' AND t.nombre = 'Tienda C3' AND c.medio = 'app'
+      AND p.cadena_origen = 'MongoDB';
 
--- Si no se insertaron las dos líneas, la prueba falla con un error claro
+-- Meta de diciembre para la tienda de la Cadena 1 (primer día del mes)
+INSERT INTO fact_metas (id_fecha, id_tienda, id_canal, id_producto, meta_venta)
+    SELECT 20261201, t.id_tienda, c.id_canal, p.id_producto, 100.00
+    FROM dim_tienda t, dim_canal c, dim_producto p
+    WHERE t.nombre = 'Tienda C1' AND c.medio = 'tienda' AND p.cadena_origen = 'PostgreSQL' AND p.precio = 1350;
+
+-- ---------- Verificaciones: fallan con un mensaje claro ----------
 DO $$
 BEGIN
-    IF (SELECT COUNT(*) FROM dw.fact_venta_linea) <> 2 THEN
-        RAISE EXCEPTION 'PRUEBA FALLIDA: se esperaban 2 líneas de venta';
+    IF (SELECT COUNT(*) FROM fact_ventas) <> 2 THEN
+        RAISE EXCEPTION 'PRUEBA FALLIDA: se esperaban 2 filas de ventas';
+    END IF;
+    IF (SELECT COUNT(*) FROM fact_metas) <> 1 THEN
+        RAISE EXCEPTION 'PRUEBA FALLIDA: se esperaba 1 meta';
     END IF;
 END $$;
 
--- Sin ningún tipo de cambio anterior, la función debe fallar
+-- Una fecha sin tipo de cambio debe fallar
 DO $$
 BEGIN
-    PERFORM * FROM dw.tipo_cambio_vigente('2026-01-01');
+    PERFORM colones_por_dolar_de('2026-01-01');
     RAISE EXCEPTION 'PRUEBA FALLIDA: debía fallar sin tipo de cambio';
 EXCEPTION WHEN raise_exception THEN
     IF SQLERRM LIKE 'PRUEBA FALLIDA%' THEN RAISE; END IF;
 END $$;
 
+-- Una meta que no es del primer día del mes debe rechazarse
+DO $$
+BEGIN
+    INSERT INTO fact_metas (id_fecha, id_tienda, id_canal, id_producto, meta_venta)
+        SELECT 20261215, id_tienda, 1, (SELECT MIN(id_producto) FROM dim_producto), 1 FROM dim_tienda LIMIT 1;
+    RAISE EXCEPTION 'PRUEBA FALLIDA: debía rechazar una meta fuera del primer dia del mes';
+EXCEPTION WHEN check_violation THEN NULL;
+END $$;
+
 -- Esperado:
---   1001 (C1, colones): monto_usd 5.294118 | monto_crc 2700.00 | margen_crc 700.00 | tipo_cambio_aplicado 510.0000 | fecha 2026-12-04
---   uuid-9 (C3, dólares): monto_usd 9.000000 (10 - 1 de descuento) | margen_usd 3.000000 | monto_crc 4590.00
-SELECT venta_id_origen, moneda_origen, monto_usd, margen_usd, monto_crc, margen_crc,
-       tipo_cambio_aplicado, tipo_cambio_fecha
-FROM dw.vw_fact_venta
-ORDER BY venta_id_origen;
+--   Cadena 1 | tienda | Arroz 1 kg | 2 | monto_usd 5.40 | monto_crc 2700.00 | costo_total_usd 4.00 | margen_usd 1.40
+--   Cadena 3 | app    | Arroz 1 kg | 1 | monto_usd 9.00 | monto_crc 4500.00 | costo_total_usd 6.00 | margen_usd 3.00
+SELECT cadena, medio, producto, unidades, monto_usd, monto_crc, costo_total_usd, margen_usd
+FROM vw_ventas ORDER BY cadena;
+
+-- Esperado: la versión de 1200 termina el 2026-12-01 (donde empieza la de 1350)
+--   MongoDB    | 10   | 2026-01-01 | (vacío)    | t
+--   PostgreSQL | 1200 | 2026-01-01 | 2026-12-01 | f
+--   PostgreSQL | 1350 | 2026-12-01 | (vacío)    | t
+SELECT cadena_origen, precio, vigente_desde, vigente_hasta, es_vigente
+FROM vw_producto_historial ORDER BY cadena_origen, vigente_desde;
 
 ROLLBACK;

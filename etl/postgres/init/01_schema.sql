@@ -64,7 +64,7 @@ CREATE TABLE cliente (
 -- ---------- Productos (costo y precio actuales; el historial lo guarda el DW con SCD2) ----------
 CREATE TABLE producto (
     producto_id  SERIAL PRIMARY KEY,
-    sku          VARCHAR(30) NOT NULL UNIQUE,
+    sku          VARCHAR(30) UNIQUE,   -- puede ser NULO (como en la especificación); UNIQUE permite varios NULL
     nombre       VARCHAR(150) NOT NULL,
     categoria_id INT NOT NULL REFERENCES categoria(categoria_id),
     proveedor_id INT NOT NULL REFERENCES proveedor(proveedor_id),
