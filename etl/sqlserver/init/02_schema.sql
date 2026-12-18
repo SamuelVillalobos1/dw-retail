@@ -56,7 +56,7 @@ IF OBJECT_ID(N'dbo.Cliente', N'U') IS NULL
 CREATE TABLE dbo.Cliente (
     IdCliente      INT IDENTITY(1,1) PRIMARY KEY,
     NombreCompleto NVARCHAR(120) NOT NULL,
-    Correo         NVARCHAR(120) NULL,
+    Correo         NVARCHAR(120) NOT NULL UNIQUE,   -- obligatorio y único: el warehouse empareja clientes por correo
     Provincia      NVARCHAR(40) NULL,
     FechaAlta      DATE NOT NULL DEFAULT CAST(SYSDATETIME() AS DATE),
     FechaCreacion  DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
