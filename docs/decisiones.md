@@ -21,6 +21,11 @@
 | 2026-12-14 | Costo y margen se calculan en `vw_ventas`, no se almacenan | Los hechos solo guardan lo que define el modelo |
 | 2026-12-14 | Tablas de control (`etl_watermark`, `etl_run_log`) en el esquema `ctl` | Separarlas de las dos estrellas |
 | 2026-12-14 | `sku` puede ser nulo en `producto` de la Cadena 1 (sigue `UNIQUE`) | Lo dice la especificación y el DBML; en esos casos el ETL empareja por nombre |
+| 2026-12-14 | Correo obligatorio y único (sin importar mayúsculas) en los clientes de las Cadenas 1 y 2 | El warehouse empareja clientes por correo |
+| 2026-12-14 | Los generadores de PostgreSQL y SQL Server escriben un archivo SQL que se carga con psql/sqlcmd dentro del contenedor | Sin dependencias ni drivers de Python; el archivo se puede revisar |
+| 2026-12-14 | Padrón compartido de 2000 clientes con el mismo reparto que el catálogo | Permite probar el emparejamiento de clientes por correo entre cadenas |
+| 2026-12-14 | PostgreSQL y SQL Server venden en colones, con canales y categorías de vocabulario propio | La heterogeneidad que el ETL debe unificar |
+| 2026-12-14 | 10 000 ventas por cadena (2025-12-01 a 2026-11-30), ~10 % sin cliente y ~1 % anuladas | Cubre ventas anónimas y borrados lógicos en el ETL |
 
 ## Pendientes de acordar
 
@@ -38,4 +43,3 @@
 | Correo obligatorio y SKU opcional en las bases de las cadenas | Ajustar los esquemas de las Cadenas 1 y 2 |
 | KPIs del dashboard | Propuesta de 2 páginas: Negocio y Recomendaciones |
 | Frecuencia de los DAGs | ETL cada 10-15 min; tipo de cambio y recomendaciones una vez al día |
-| Correo obligatorio en los clientes de las Cadenas 1 y 2 | Ajustar los esquemas; el de Mongo ya lo exige |

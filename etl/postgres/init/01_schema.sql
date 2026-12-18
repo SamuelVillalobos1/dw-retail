@@ -53,7 +53,7 @@ CREATE TABLE tienda (
 CREATE TABLE cliente (
     cliente_id     SERIAL PRIMARY KEY,
     nombre         VARCHAR(120) NOT NULL,
-    email          VARCHAR(120),
+    email          VARCHAR(120) NOT NULL,   -- obligatorio: el warehouse empareja clientes por correo
     provincia      VARCHAR(40),
     fecha_registro DATE NOT NULL DEFAULT CURRENT_DATE,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
@@ -99,6 +99,9 @@ CREATE TABLE detalle_venta (
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     is_deleted      BOOLEAN NOT NULL DEFAULT FALSE
 );
+
+-- Un correo por cliente, sin importar mayúsculas (igual que lower(correo) en dim_cliente)
+CREATE UNIQUE INDEX ux_cliente_email ON cliente (lower(email));
 
 -- ---------- Índices: el ETL filtra y ordena por updated_at ----------
 CREATE INDEX ix_canal_updated    ON canal_venta (updated_at);
