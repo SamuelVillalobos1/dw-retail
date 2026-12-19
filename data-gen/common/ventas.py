@@ -8,7 +8,7 @@ Patrones que se meten a propósito, para que los algoritmos de recomendación en
   * ~45 % de las ventas incluyen una canasta frecuente completa (catálogo.canastas_de).
   * Cada cliente tiene 2 categorías favoritas y la mitad de sus compras salen de ellas
     (da estructura al filtrado colaborativo item-based).
-  * Estacionalidad: diciembre (aguinaldo) y noviembre fuertes, fines de semana más que entre semana.
+  * Estacionalidad: diciembre (aguinaldo) y noviembre fuertes cada año, fines de semana más que entre semana.
   * Algunos clientes compran mucho más que otros.
 
 Todo es determinista: misma semilla y mismos parámetros, mismos datos.
@@ -25,7 +25,7 @@ from common.catalogo import CATEGORIAS, canastas_de, productos_de
 from common.clientes import clientes_de
 
 SEMILLA_VENTAS = 2026
-FECHA_INICIO = date(2025, 12, 1)
+FECHA_INICIO = date(2024, 1, 1)
 FECHA_FIN = date(2026, 11, 30)
 TIPO_CAMBIO_REFERENCIA = Decimal("510")     # colones por dólar, solo para fijar el nivel de precios
 
@@ -189,7 +189,7 @@ def generar(base: str, n_ventas: int = 10_000, semilla: int = SEMILLA_VENTAS,
     # ---------- clientes ----------
     padron = clientes_de(base)
     n_cli = len(padron)
-    registro = {i: date(2024, 1, 1) + timedelta(days=rng.randrange(0, 1035)) for i in range(1, n_cli + 1)}
+    registro = {i: date(2022, 1, 1) + timedelta(days=rng.randrange(0, 1795)) for i in range(1, n_cli + 1)}
     favoritas = {i: rng.sample(nombres_cat, 2) for i in range(1, n_cli + 1)}
     orden = list(range(1, n_cli + 1))
     rng.shuffle(orden)
