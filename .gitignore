@@ -12,6 +12,7 @@ venv/
 .DS_Store
 *.log
 data-gen/output/
+etl/output/
 airflow/logs/
 node_modules/
 atlas-credentials.env
